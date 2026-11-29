@@ -8,7 +8,7 @@ using GolBet.Services.Mapping;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
-
+using Serilog;
 
 var culture = new CultureInfo("es-CO");
 
@@ -16,9 +16,12 @@ CultureInfo.DefaultThreadCurrentCulture = culture;
 
 CultureInfo.DefaultThreadCurrentUICulture = culture;
 
-
-
 var builder = WebApplication.CreateBuilder(args);
+
+// Serilog reads its config from appsettings.json
+builder.Host.UseSerilog((context, config) =>
+    config.ReadFrom.Configuration(context.Configuration));
+
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
@@ -81,6 +84,21 @@ builder.Services.AddScoped<IBetService, BetService>();
 
 var app = builder.Build();
 
+// 500: friendly page outside Development
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error/General");
+}
+
+// 404 and other empty-body status codes
+app.UseStatusCodePagesWithReExecute("/Error/{0}");
+
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseSerilogRequestLogging();   // one clean line per request
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
 
 
 using (var scope = app.Services.CreateScope())
